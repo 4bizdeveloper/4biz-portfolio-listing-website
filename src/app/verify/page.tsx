@@ -1,0 +1,10 @@
+import Link from "next/link";
+import { resendOtpAction, verifyOtpAction } from "@/lib/actions";
+import { prisma } from "@/lib/prisma";
+type Props = { searchParams: Promise<{ user?: string; error?: string; sent?: string; dev?: string }> };
+export default async function VerifyPage({ searchParams }: Props) {
+  const query = await searchParams;
+  const user = query.user ? await prisma.user.findUnique({ where: { id: query.user }, select: { id: true, email: true, otpChannel: true } }) : null;
+  if (!user) return <main className="container auth-wrap"><section className="auth-card"><h1>Verification link expired.</h1><p>Sign in again to request a fresh code.</p><Link className="btn" href="/login">Return to sign in</Link></section></main>;
+  return <main className="container auth-wrap"><section className="auth-card"><span className="eyebrow">One more step</span><h1>Check your {user.otpChannel === "EMAIL" ? "email" : "phone"}.</h1><p>Enter the six-digit code to finish signing in. It expires in five minutes.</p>{query.error && <div className="alert" role="alert">{query.error}</div>}{query.sent && <div className="alert success" role="status">A new code has been sent.</div>}{query.dev && process.env.NODE_ENV !== "production" && <div className="alert success" role="status">Development mode: the code is printed in the server terminal.</div>}<form action={verifyOtpAction}><input type="hidden" name="userId" value={user.id} /><div className="field"><label htmlFor="code">6-digit code</label><input id="code" name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" minLength={6} maxLength={6} required /></div><button className="btn" type="submit" style={{ width: "100%" }}>Verify and sign in</button></form><form action={resendOtpAction} style={{ textAlign: "center", marginTop: 15 }}><input type="hidden" name="userId" value={user.id} /><button className="text-link" type="submit" style={{ border: 0, background: "none", cursor: "pointer" }}>Send a new code</button></form><p className="auth-foot"><Link className="text-link" href="/login">Back to sign in</Link></p></section></main>;
+}

@@ -1,0 +1,188 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+// Prisma ORM 7 requires a literal provider in every schema file. The Prisma config
+// selects the provider-specific schema from DATABASE_PROVIDER.
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id              String   @id @default(cuid())
+  name            String
+  username        String?  @unique
+  email           String   @unique
+  phone           String?  @unique
+  passwordHash    String
+  role            String   @default("CUSTOMER")
+  otpChannel      String   @default("EMAIL")
+  emailVerifiedAt DateTime?
+  phoneVerifiedAt DateTime?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  businesses      Business[]
+  reviews         Review[]
+  leads           Lead[]
+  otpCodes        OtpCode[]
+  auditLogs       AuditLog[]
+}
+
+model OtpCode {
+  id         String   @id @default(cuid())
+  userId     String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int      @default(0)
+  consumedAt DateTime?
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@index([userId, createdAt])
+}
+
+model Business {
+  id               String   @id @default(cuid())
+  ownerId          String
+  name             String
+  slug             String   @unique
+  category         String
+  city             String
+  locality         String?
+  tagline          String?
+  description      String
+  phone            String
+  whatsapp         String?
+  email            String?
+  website          String?
+  address          String?
+  logoUrl          String?
+  coverUrl         String?
+  instagram        String?
+  facebook         String?
+  linkedin         String?
+  template         String   @default("modern")
+  theme            String   @default("ocean")
+  status           String   @default("PENDING")
+  isVerified       Boolean  @default(false)
+  isFeatured       Boolean  @default(false)
+  platformBranding Boolean  @default(true)
+  metaTitle        String?
+  metaDescription  String?
+  businessHours    String?
+  timeZone         String   @default("Asia/Kolkata")
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  owner            User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  services         Service[]
+  faqs             FAQ[]
+  gallery          GalleryImage[]
+  reviews          Review[]
+  leads            Lead[]
+  subscription     Subscription?
+  @@index([city, category, status])
+  @@index([status, isFeatured])
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  businessId  String
+  name        String
+  description String
+  price       String?
+  sortOrder   Int      @default(0)
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model FAQ {
+  id         String   @id @default(cuid())
+  businessId String
+  question   String
+  answer     String
+  sortOrder  Int      @default(0)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model GalleryImage {
+  id         String   @id @default(cuid())
+  businessId String
+  imageUrl   String
+  altText    String
+  sortOrder  Int      @default(0)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model Review {
+  id          String   @id @default(cuid())
+  businessId  String
+  authorId    String
+  rating      Int
+  title       String?
+  body        String
+  isPublished Boolean  @default(false)
+  isVerified  Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  business    Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  author      User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  @@unique([businessId, authorId])
+  @@index([businessId, isPublished])
+}
+
+model Lead {
+  id         String   @id @default(cuid())
+  businessId String
+  senderId   String?
+  ipAddress  String?
+  name       String
+  email      String?
+  phone      String
+  message    String
+  status     String   @default("NEW")
+  createdAt  DateTime @default(now())
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  sender     User?    @relation(fields: [senderId], references: [id], onDelete: SetNull)
+  @@index([businessId, status, createdAt])
+  @@index([ipAddress, createdAt])
+}
+
+model Subscription {
+  id                   String   @id @default(cuid())
+  businessId           String   @unique
+  plan                 String   @default("FREE")
+  interval             String   @default("MONTHLY")
+  status               String   @default("ACTIVE")
+  stripeCustomerId     String?
+  stripeSubscriptionId String?  @unique
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+  business             Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  event     String
+  ipAddress String?
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  @@index([event, createdAt])
+}
+
+model DirectoryTerm {
+  id        String   @id @default(cuid())
+  kind      String
+  name      String
+  slug      String
+  createdAt DateTime @default(now())
+  @@unique([kind, slug])
+  @@index([kind, name])
+}
+
+model PlanPrice {
+  id           String   @id @default(cuid())
+  plan         String   @unique
+  monthlyPrice Int
+  yearlyPrice  Int
+  updatedAt    DateTime @updatedAt
+}
